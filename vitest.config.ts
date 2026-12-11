@@ -12,6 +12,8 @@ export default defineConfig({
         resolve: { alias },
         test: {
           name: "db",
+          // The integration tests check the real limits, whatever the shell or CI sets.
+          env: { RATE_LIMIT_MULTIPLIER: "1" },
           include: ["tests/db/**/*.test.ts"],
           environment: "node",
           globalSetup: ["tests/db/global-setup.ts"],
