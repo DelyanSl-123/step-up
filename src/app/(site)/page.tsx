@@ -144,7 +144,7 @@ export default async function HomePage() {
                   <Link href={`/sabitiya#${e.slug}`} className="group block overflow-hidden rounded-[var(--radius-md)] bg-white shadow-card">
                     <PhotoTile tone={(["purple", "green", "lavender"] as const)[i % 3]} label={`Снимка: ${e.title}`} src={e.image_url} alt={e.title} className="aspect-[16/10] transition duration-500 group-hover:scale-[1.03]" />
                     <div className="p-5">
-                      {e.starts_at && <p className="text-sm font-semibold text-mint-700 first-letter:uppercase">{fmtDate(e.starts_at)} · {fmtTime(e.starts_at)}</p>}
+                      {e.starts_at && <p className="text-sm font-semibold text-mint-800 first-letter:uppercase">{fmtDate(e.starts_at)} · {fmtTime(e.starts_at)}</p>}
                       <h3 className="mt-1 text-xl font-bold">{e.title}</h3>
                       <p className="mt-2 text-sm text-muted">{e.price_cents ? fmtEur(e.price_cents) : "Вход свободен"}</p>
                     </div>
@@ -159,7 +159,7 @@ export default async function HomePage() {
       {instructors.length > 0 && (
         <section aria-labelledby="team-title" className={`container-x ${events.length ? "pb-16 md:pb-24" : "py-16 md:py-24"}`}>
           <SectionHeader id="team-title" title="Инструкторите" />
-          <ul className="-mx-5 flex snap-x gap-4 overflow-x-auto px-5 pb-2 md:mx-0 md:grid md:grid-cols-4 md:gap-6 md:px-0">
+          <ul tabIndex={0} aria-label="Инструкторите – плъзнете настрани" className="-mx-5 flex snap-x gap-4 overflow-x-auto px-5 pb-2 md:mx-0 md:grid md:grid-cols-4 md:gap-6 md:px-0">
             {instructors.slice(0, 4).map((p, i) => (
               <li key={p.id} className="w-[62%] shrink-0 snap-start sm:w-[40%] md:w-auto">
                 <Reveal delay={i * 0.06}>

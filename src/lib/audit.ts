@@ -51,10 +51,17 @@ export function safeData(data: Record<string, unknown> | undefined): Record<stri
   const out: Record<string, unknown> = {};
   const flat = redactForLog(data);
   for (const [k, v] of Object.entries(data)) {
-    if (v && typeof v === "object" && !Array.isArray(v) && flat[k] === "[object]") {
-      // e.g. a diff { field: { from, to } } coming from auditDiff (already redacted)
-      out[k] = safeData(v as Record<string, unknown>);
-    } else if (Array.isArray(v) && flat[k] === "[object]") {
+    if (flat[k] === "[redacted]") {
+      out[k] = "[redacted]"; // a secret stays hidden whatever its shape
+    } else if (v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date)) {
+      const o = v as Record<string, unknown>;
+      if ("from" in o && "to" in o && Object.keys(o).length === 2) {
+        // A diff entry { from, to }: redact both sides by the field's own name.
+        out[k] = { from: redactForLog({ [k]: o.from })[k], to: redactForLog({ [k]: o.to })[k] };
+      } else {
+        out[k] = safeData(o);
+      }
+    } else if (Array.isArray(v)) {
       out[k] = v.slice(0, 50).map((x) => (typeof x === "object" && x ? "[object]" : x));
     } else {
       out[k] = flat[k];

@@ -41,7 +41,7 @@ export default async function PricingPage() {
                   <p className={`mt-1 text-sm ${p.highlight ? "text-lavender-200" : "text-muted"}`}>
                     {p.kind === "unlimited" ? "неограничени посещения" : `${p.visits} ${p.visits === 1 ? "посещение" : "посещения"}`} · {p.validity_days} дни
                   </p>
-                  {p.kind === "pack" && p.visits && <p className={`mt-1 text-sm font-semibold ${p.highlight ? "text-mint-300" : "text-mint-700"}`}>{fmtEur(Math.round(p.price_cents / p.visits))} на посещение</p>}
+                  {p.kind === "pack" && p.visits && <p className={`mt-1 text-sm font-semibold ${p.highlight ? "text-mint-300" : "text-mint-800"}`}>{fmtEur(Math.round(p.price_cents / p.visits))} на посещение</p>}
                   <p className={`mt-5 flex-1 ${p.highlight ? "text-lavender-100" : "text-muted"}`}>{p.description}</p>
                   <div className="mt-6">
                     {user ? (

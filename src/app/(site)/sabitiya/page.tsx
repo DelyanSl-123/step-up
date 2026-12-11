@@ -60,7 +60,7 @@ export default async function EventsPage() {
                         )}
                       </PhotoTile>
                       <div className="flex flex-col gap-4 p-6 md:p-10">
-                        {e.starts_at && <p className="font-semibold text-mint-700 first-letter:uppercase">{fmtDate(e.starts_at)} · {fmtTime(e.starts_at)}–{fmtTime(e.ends_at!)}</p>}
+                        {e.starts_at && <p className="font-semibold text-mint-800 first-letter:uppercase">{fmtDate(e.starts_at)} · {fmtTime(e.starts_at)}–{fmtTime(e.ends_at!)}</p>}
                         <h2 className="text-[28px] font-bold md:text-4xl">{e.title}</h2>
                         <p className="text-lg text-muted">{e.description}</p>
                         <dl className="grid grid-cols-2 gap-4 text-sm">

@@ -59,7 +59,7 @@ export function SessionCard({ s, signedIn, showDay = false }: { s: SessionView; 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate text-lg font-bold">{s.title}</h3>
-          <p className={`text-sm font-medium ${s.capacity - s.confirmed <= 0 ? "text-muted" : "text-mint-700"}`}>{spotsText(s)}</p>
+          <p className={`text-sm font-medium ${s.capacity - s.confirmed <= 0 ? "text-muted" : "text-mint-800"}`}>{spotsText(s)}</p>
         </div>
         <BookControl s={s} signedIn={signedIn} back="/" compact />
       </div>

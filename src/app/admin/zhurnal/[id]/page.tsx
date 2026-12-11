@@ -48,7 +48,7 @@ export default async function AuditDetail({ params }: { params: Promise<{ id: st
               <tbody>
                 {entries.map(([k, v]) => {
                   const d = v as { from: unknown; to: unknown };
-                  return <tr key={k} className="border-t border-lavender-100 align-top"><td className="py-2 pr-3 font-semibold">{k}</td><td className="pr-3 text-danger line-through decoration-1">{show(d.from)}</td><td className="text-mint-700">{show(d.to)}</td></tr>;
+                  return <tr key={k} className="border-t border-lavender-100 align-top"><td className="py-2 pr-3 font-semibold">{k}</td><td className="pr-3 text-danger line-through decoration-1">{show(d.from)}</td><td className="text-mint-800">{show(d.to)}</td></tr>;
                 })}
               </tbody>
             </table>

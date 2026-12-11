@@ -67,7 +67,7 @@ export function ActionButton({
         tabIndex={-1}
         role={state && !state.ok ? "alert" : "status"}
         aria-live="polite"
-        className={`text-sm font-medium outline-none ${state ? (state.ok ? "text-mint-700" : "text-danger") : "sr-only"} ${messageClassName}`}
+        className={`text-sm font-medium outline-none ${state ? (state.ok ? "text-mint-800" : "text-danger") : "sr-only"} ${messageClassName}`}
       >
         {state?.message ?? ""}
       </p>

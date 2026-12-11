@@ -831,9 +831,14 @@ export async function deleteAccount(sql: Sql, ctx: Ctx, userId: string, password
   const [u] = await sql<{ role: Role }[]>`select role from app.users where id = ${userId}`;
   if (u?.role === "admin") return fail("admin", "Администраторски профил не може да бъде изтрит оттук.");
   await withTx(sql, async (tx) => {
-    await tx`
-      update app.bookings set status = 'cancelled', cancelled_at = now(), cancel_reason = 'account_deleted'
-      where user_id = ${userId} and status in ('confirmed', 'waitlisted') and lower(during) > now()`;
+    const freed = await tx<{ session_id: string }[]>`
+      with old as (
+        select id, status as was from app.bookings
+        where user_id = ${userId} and status in ('confirmed', 'waitlisted') and lower(during) > now() for update
+      )
+      update app.bookings b set status = 'cancelled', cancelled_at = now(), cancel_reason = 'account_deleted'
+      from old where b.id = old.id
+      returning b.session_id, old.was`;
     await tx`
       update app.users set email = ${`deleted-${userId}@deleted.invalid`}, full_name = 'Изтрит профил', phone = null,
         password_hash = 'deleted', totp_secret_enc = null, totp_enabled_at = null, deleted_at = now(), updated_at = now()
@@ -841,6 +846,10 @@ export async function deleteAccount(sql: Sql, ctx: Ctx, userId: string, password
     await tx`delete from app.sessions where user_id = ${userId}`;
     await tx`delete from app.recovery_codes where user_id = ${userId}`;
     await writeAudit(tx, ctx, { action: "user.account.deleted", targetType: "user", targetId: userId });
+    // The freed places go to the next people on the waiting lists.
+    const { promoteWaitlist } = await import("@/lib/booking/service");
+    const sessions = [...new Set((freed as unknown as { session_id: string; was: string }[]).filter((f) => f.was === "confirmed").map((f) => f.session_id))];
+    for (const sessionId of sessions) await promoteWaitlist(tx, ctx, sessionId);
   });
   return { ok: true };
 }

@@ -103,7 +103,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Sea
               const isToday = d === today;
               return (
                 <li key={d}>
-                  <a href={`#den-${d}`} className={`flex min-w-16 flex-col items-center rounded-[var(--radius-sm)] px-3 py-2.5 transition ${isToday ? "bg-mint-500 text-plum-900" : "bg-white text-plum-900 hover:bg-lavender-100"} ${n ? "" : "opacity-50"}`}>
+                  <a href={`#den-${d}`} className={`flex min-w-16 flex-col items-center rounded-[var(--radius-sm)] px-3 py-2.5 transition ${isToday ? "bg-mint-500 text-plum-900" : "bg-white text-plum-900 hover:bg-lavender-100"} ${n ? "" : "!bg-lavender-50 !text-muted"}`}>
                     <span className="text-xs font-bold uppercase">{fmtDayShort(dayDate(d))}</span>
                     <span className="font-display text-xl font-bold">{fmtDayNum(dayDate(d))}</span>
                     <span className="sr-only">{n} часа</span>
@@ -151,7 +151,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Sea
                           {s.room_name}
                         </p>
                         <div className="col-span-2 md:col-span-1">
-                          <p className={`text-sm font-semibold ${left ? "text-mint-700" : "text-muted"}`}>{spotsText(s)}</p>
+                          <p className={`text-sm font-semibold ${left ? "text-mint-800" : "text-muted"}`}>{spotsText(s)}</p>
                           <div className="mt-1.5 h-2 rounded-full bg-lavender-100" role="img" aria-label={`Заети ${s.confirmed} от ${s.capacity} места`}>
                             <div className={`h-2 rounded-full ${left ? "bg-mint-500" : "bg-plum-800"}`} style={{ width: `${pct}%` }} />
                           </div>

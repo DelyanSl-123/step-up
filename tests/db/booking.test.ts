@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { bookSession, cancelBooking, cancelClassSession, createSessions, listSessions, myBookings, sendReminders, updateSessionDetails } from "@/lib/booking/service";
 import { activateMembership, requestMembership, myMemberships, cancelMembership } from "@/lib/booking/memberships";
-import { closeSql, ctx, hoursFrom, makeClassType, makeInstructor, makePlan, makeRoom, makeSession, makeUser, resetData, testSql } from "./helpers";
+import { deleteAccount } from "@/lib/auth/service";
+import { GOOD_PASSWORD, closeSql, ctx, hoursFrom, makeClassType, makeInstructor, makePlan, makeRoom, makeSession, makeUser, resetData, testSql } from "./helpers";
 
 const sql = testSql();
 afterAll(closeSql);
@@ -41,6 +42,19 @@ describe("booking a class", () => {
     expect(n).toBe(5);
     expect(confirmed).toBe(5);
     expect(confirmed + waitlisted + results.filter((r) => !r.ok).length).toBe(25);
+  });
+
+  it("when a customer deletes their account, their place goes to the first person waiting", async () => {
+    const session = await makeSession(sql, { startsAt: hoursFrom(new Date(), 48), capacity: 1 });
+    const [a, b] = await Promise.all([makeUser(sql), makeUser(sql)]);
+    const ra = await bookSession(sql, c, a.id, session);
+    const rb = await bookSession(sql, c, b.id, session);
+    expect(ra.ok && rb.ok && rb.status).toBe("waitlisted");
+    expect((await deleteAccount(sql, c, a.id, GOOD_PASSWORD)).ok).toBe(true);
+    if (ra.ok && rb.ok) {
+      expect(await status(ra.bookingId)).toBe("cancelled");
+      expect(await status(rb.bookingId)).toBe("confirmed");
+    }
   });
 
   it("the same person can't book the same class twice", async () => {

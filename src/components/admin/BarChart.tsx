@@ -17,12 +17,12 @@ export function BarChart({
   return (
     <figure className="card">
       <figcaption className="mb-4 font-bold text-plum-900">{title}</figcaption>
-      {data.length === 0 ? <p className="text-muted">Няма данни за периода.</p> : horizontal ? (
+      {data.every((d) => d.value === 0) ? <p className="text-muted">Няма данни за периода.</p> : horizontal ? (
         <ul className="grid gap-2" aria-hidden="true">
           {data.map((d) => (
             <li key={d.label} className="group grid grid-cols-[minmax(90px,160px)_1fr_auto] items-center gap-3 text-sm" title={`${d.label}: ${format(d.value)}${d.note ? ` · ${d.note}` : ""}`}>
               <span className="truncate">{d.label}</span>
-              <span className="h-4 rounded-r-[4px] bg-plum-800 transition group-hover:bg-plum-700" style={{ width: `${Math.max(1, (d.value / max) * 100)}%` }} />
+              <span className="h-4 rounded-r-[4px] bg-plum-800 transition group-hover:bg-plum-700" style={{ width: `${(d.value / max) * 100}%`, minWidth: d.value > 0 ? 2 : 0 }} />
               <span className="font-semibold tabular-nums">{format(d.value)}</span>
             </li>
           ))}
@@ -45,7 +45,7 @@ export function BarChart({
           <p className="mt-2 text-sm text-muted">Най-високо: <strong className="text-ink">{peak.label} – {format(peak.value)}</strong></p>
         </div>
       )}
-      {data.length > 0 && (
+      {data.some((d) => d.value > 0) && (
         <details className="mt-3 text-sm">
           <summary className="cursor-pointer font-semibold text-plum-800">Таблица с данните</summary>
           <table className="mt-2 w-full text-left">

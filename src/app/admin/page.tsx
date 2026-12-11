@@ -53,7 +53,7 @@ export default async function AdminHome() {
           <ul className="grid gap-3 md:grid-cols-2">
             {d.nextEvents.map((e) => (
               <li key={e.id} className="card">
-                <p className="text-sm font-semibold text-mint-700">{fmtShortDate(e.starts_at)} · {fmtTime(e.starts_at)}</p>
+                <p className="text-sm font-semibold text-mint-800">{fmtShortDate(e.starts_at)} · {fmtTime(e.starts_at)}</p>
                 <p className="text-lg font-bold">{e.title}</p>
                 <p className="text-sm text-muted">{e.confirmed} от {e.capacity} места заети</p>
               </li>

@@ -5,7 +5,7 @@ export function SectionHeader({ title, href, linkLabel, eyebrow, id, light = fal
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4 md:mb-10">
       <div>
-        {eyebrow && <p className={`eyebrow mb-2 ${light ? "text-mint-300" : "text-mint-700"}`}>{eyebrow}</p>}
+        {eyebrow && <p className={`eyebrow mb-2 ${light ? "text-mint-300" : "text-mint-800"}`}>{eyebrow}</p>}
         <h2 id={id} className={`text-[28px] font-bold md:text-[40px] ${light ? "text-white" : ""}`}>{title}</h2>
       </div>
       {href && linkLabel && (

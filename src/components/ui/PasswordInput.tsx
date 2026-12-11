@@ -61,7 +61,7 @@ export function PasswordInput({
         </button>
       </div>
       {withRules && (
-        <p id={`${name}-live`} aria-live="polite" className={`mt-1.5 min-h-5 text-sm font-medium ${problems.length ? "text-danger" : "text-mint-700"}`}>{live}</p>
+        <p id={`${name}-live`} aria-live="polite" className={`mt-1.5 min-h-5 text-sm font-medium ${problems.length ? "text-danger" : "text-mint-800"}`}>{live}</p>
       )}
       {error && <p id={`${name}-error`} className="field-error" role="alert">{error}</p>}
     </div>

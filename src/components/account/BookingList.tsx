@@ -22,7 +22,7 @@ export function BookingList({ items, cancellable, empty }: { items: MyBooking[];
         return (
           <li key={b.id} className="card flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="text-sm font-semibold text-mint-700 first-letter:uppercase">{fmtDate(b.starts_at)} · {fmtTime(b.starts_at)}</p>
+              <p className="text-sm font-semibold text-mint-800 first-letter:uppercase">{fmtDate(b.starts_at)} · {fmtTime(b.starts_at)}</p>
               <h3 className="text-lg font-bold">{b.title}</h3>
               <p className="text-sm text-muted">
                 {[b.instructor_name, b.room_name].filter(Boolean).join(" · ")}
