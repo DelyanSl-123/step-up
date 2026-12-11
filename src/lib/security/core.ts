@@ -467,6 +467,7 @@ export interface AuditEntry {
   actorId: string | null;
   sessionRef: string | null; // first 12 chars of the session id hash, never the id
   ip: string | null;
+  userAgent: string | null; // shortened
   action: string; // e.g. "auth.login.password_ok", "product.update"
   targetType: string | null;
   targetId: string | null;

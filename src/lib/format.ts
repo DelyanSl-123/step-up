@@ -1,3 +1,4 @@
+import { cache } from "react";
 export const TZ = "Europe/Sofia";
 
 const dateFmt = new Intl.DateTimeFormat("bg-BG", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" });
@@ -57,3 +58,6 @@ export const LEVEL_LABEL: Record<string, string> = {
   intermediate: "Средно ниво",
   advanced: "Напреднали",
 };
+
+/** One "now" per server request, so a page renders consistently. */
+export const requestNow = cache((): number => Date.now());
