@@ -85,7 +85,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
       <section aria-labelledby="sess" className="card p-6 md:p-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 id="sess" className="text-2xl font-bold">Активни устройства</h2>
-          {sessions.length > 1 && <ActionButton action={async (p) => endOtherSessionsAction(p)} fields={{}} label="Отпиши всички други" className="btn-outline btn-sm" />}
+          {sessions.length > 1 && <ActionButton action={endOtherSessionsAction} fields={{}} label="Отпиши всички други" className="btn-outline btn-sm" />}
         </div>
         <p className="mb-4 text-sm text-muted">Излизате автоматично след 30 минути неактивност и най-късно 8 часа след вход.</p>
         <ul className="grid gap-3">

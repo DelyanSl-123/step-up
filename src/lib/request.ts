@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import type { Ctx } from "@/lib/audit";
+import { writeAuditSafe, type Ctx } from "@/lib/audit";
 import { resolveSession, type SessionLookup, type User } from "@/lib/auth/service";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -71,7 +71,10 @@ export async function requireUser(nextPath = "/profil"): Promise<{ user: User; s
 /** Admin pages need the admin role and 2FA switched on. */
 export async function requireAdmin(nextPath = "/admin"): Promise<{ user: User; session: Extract<SessionLookup, { status: "active" }> }> {
   const r = await requireUser(nextPath);
-  if (r.user.role !== "admin") redirect("/profil?denied=1");
+  if (r.user.role !== "admin") {
+    await writeAuditSafe(db(), await getCtx(), { action: "security.permission_denied", result: "blocked", reason: "not_admin", data: { path: nextPath } });
+    redirect("/profil?denied=1");
+  }
   if (!r.user.totp_enabled_at) redirect("/profil/sigurnost?admin2fa=1");
   return r;
 }
