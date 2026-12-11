@@ -11,5 +11,3 @@ next-env.d.ts
 !.env.example
 public/uploads/
 .DS_Store
-test-results/
-playwright-report/
