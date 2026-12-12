@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { uploadGalleryAction } from "@/app/actions/admin";
+import { uploadGalleryAction } from "@/lib/actions/admin";
 import { StateForm } from "@/components/ui/StateForm";
 import { ACheck, AInput, ASelect } from "./ui";
 
@@ -13,7 +13,7 @@ export function GalleryUpload() {
     <StateForm action={uploadGalleryAction} submitLabel="Качи" pendingLabel="Качване…" resetOnSuccess className="grid gap-4 md:grid-cols-2">
       <AInput
         id="up-file" name="file" label="Снимка или видео" type="file" required
-        accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm"
+        accept="image/jpeg,image/png,image/webp,image/avif,video/mp4"
         hint="Снимки до 5 MB, видео до 5,5 MB (за по-дълги видеа – YouTube/Instagram)."
         onChange={(e) => {
           const f = e.currentTarget.files?.[0];

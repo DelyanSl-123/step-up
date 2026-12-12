@@ -1,8 +1,12 @@
-import { cancelBookingAction } from "@/app/actions/booking";
+"use client";
+import { useNow } from "@/lib/now";
 import { ActionButton } from "@/components/ui/ActionButton";
-import type { MyBooking } from "@/lib/booking/service";
-import { FREE_CANCEL_HOURS } from "@/lib/booking/service";
-import { fmtDate, fmtTime, requestNow } from "@/lib/format";
+import { cancelBookingAction } from "@/lib/actions/booking";
+import { fmtDate, fmtTime } from "@/lib/format";
+import type { MyBooking } from "@/lib/types";
+
+/** Cancel at least this long before the start to get the visit back (same rule in the database). */
+export const FREE_CANCEL_HOURS = 12;
 
 const STATUS: Record<string, [string, string]> = {
   confirmed: ["Записан/а", "bg-mint-100 text-mint-900"],
@@ -12,13 +16,15 @@ const STATUS: Record<string, [string, string]> = {
   no_show: ["Неявяване", "bg-warn-bg text-ink"],
 };
 
-export function BookingList({ items, cancellable, empty }: { items: MyBooking[]; cancellable: boolean; empty: string }) {
+export function BookingList({ items, cancellable, empty }: { items: MyBooking[] | null; cancellable: boolean; empty: string }) {
+  const now = useNow();
+  if (!items) return <p className="card text-muted" role="status">Зареждане…</p>;
   if (!items.length) return <p className="card text-muted">{empty}</p>;
   return (
     <ul className="grid gap-3">
       {items.map((b) => {
         const [label, cls] = STATUS[b.status] ?? [b.status, "bg-lavender-100"];
-        const late = new Date(b.starts_at).getTime() - requestNow() < FREE_CANCEL_HOURS * 3_600_000;
+        const late = new Date(b.starts_at).getTime() - now < FREE_CANCEL_HOURS * 3_600_000;
         return (
           <li key={b.id} className="card flex flex-wrap items-center justify-between gap-4">
             <div>

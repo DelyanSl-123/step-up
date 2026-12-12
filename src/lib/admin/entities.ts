@@ -1,22 +1,10 @@
-import type { Sql } from "postgres";
 import { z } from "zod";
-import { writeAudit, type Ctx } from "@/lib/audit";
-import type { Fail } from "@/lib/auth/service";
-import { isUuid } from "@/lib/booking/service";
-import { pgConstraint, withTx } from "@/lib/db";
-import { auditDiff } from "@/lib/security/core";
 
 /**
- * Create / update / delete for the studio's catalogue (rooms, instructors, class
- * types, events, plans, gallery items). Every change is validated here, on the
- * server, and written to the audit log in the same transaction with the changed
- * fields only.
+ * Checks for the studio's catalogue forms (rooms, instructors, class types, events,
+ * plans, gallery items), run in the browser for quick, clear messages. The database
+ * checks the same limits again (constraints + admin_save), so these are a convenience.
  */
-
-function fail(error: string, message: string, status = 400, field?: string): Fail {
-  return { ok: false, error, message, status, field };
-}
-
 const text = (min: number, max: number, label: string) =>
   z.string({ error: `${label}: задължително поле.` }).trim()
     .min(min, { error: `${label}: поне ${min} знака.` })
@@ -116,119 +104,25 @@ export const SCHEMAS = {
 } as const;
 
 export type Entity = keyof typeof SCHEMAS;
-export type EntityInput<E extends Entity> = z.infer<(typeof SCHEMAS)[E]>;
 
-const TARGET: Record<Entity, string> = {
-  rooms: "room", instructors: "instructor", class_types: "class_type", events: "event", plans: "plan", gallery_items: "gallery_item",
-};
 const TITLE_FIELD: Partial<Record<Entity, "name" | "title">> = { class_types: "name", events: "title" };
 
-export function parseEntity<E extends Entity>(entity: E, raw: Record<string, unknown>): { ok: true; data: EntityInput<E> } | Fail {
+export type Fail = { ok: false; message: string; field?: string };
+
+/** Form fields → the JSON for admin_save. New rows get a slug from the title when none is given. */
+export function parseEntity(entity: Entity, raw: Record<string, unknown>, isNew: boolean): { ok: true; data: Record<string, unknown> } | Fail {
   const r = SCHEMAS[entity].safeParse(raw);
   if (!r.success) {
     const issue = r.error.issues[0];
-    return fail("validation", issue.message, 400, String(issue.path[0] ?? ""));
+    return { ok: false, message: issue.message, field: String(issue.path[0] ?? "") };
   }
-  return { ok: true, data: r.data as EntityInput<E> };
-}
-
-function forAudit(row: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(row)) {
-    if (k === "created_at" || k === "id") continue;
-    out[k] = v instanceof Date ? v.toISOString() : Array.isArray(v) ? v.join(", ") : v;
-  }
-  return out;
-}
-
-function mapError(e: unknown, entity: Entity): Fail {
-  const c = pgConstraint(e);
-  if (c?.endsWith("_slug_key")) return fail("slug_taken", "Този адрес (slug) вече се използва. Изберете друг.", 409, "slug");
-  if (c?.endsWith("_fkey")) {
-    const what = entity === "rooms" ? "залата" : entity === "class_types" ? "класът" : entity === "plans" ? "картата" : "записът";
-    return fail("in_use", `Не може да се изтрие – ${what} се използва в графика или в карти. Вместо това го направете неактивен.`, 409);
-  }
-  if (c?.endsWith("_check")) return fail("validation", "Някоя от стойностите е извън позволеното.", 400);
-  throw e;
-}
-
-/** Create (id null) or update a catalogue row. `extra` holds server-set columns such as image paths. */
-export async function saveEntity<E extends Entity>(
-  sql: Sql,
-  ctx: Ctx,
-  entity: E,
-  id: unknown,
-  raw: Record<string, unknown>,
-  extra: Record<string, string | number | null> = {},
-): Promise<{ ok: true; id: string } | Fail> {
-  if (id != null && id !== "" && !isUuid(id)) return fail("not_found", "Записът не е намерен.", 404);
-  const parsed = parseEntity(entity, raw);
-  if (!parsed.ok) return parsed;
-  const data: Record<string, unknown> = { ...parsed.data, ...extra };
+  const data: Record<string, unknown> = { ...(r.data as Record<string, unknown>) };
   const titleField = TITLE_FIELD[entity];
-  if (titleField && "slug" in SCHEMAS[entity].shape && !data.slug) data.slug = slugify(String(data[titleField]));
-  try {
-    return await withTx(sql, async (tx) => {
-      if (!id) {
-        const [row] = await tx<Record<string, unknown>[]>`insert into ${tx(entity)} ${tx(data)} returning *`;
-        await writeAudit(tx, ctx, { action: `${TARGET[entity]}.create`, targetType: TARGET[entity], targetId: String(row.id), data: forAudit(row) });
-        return { ok: true as const, id: String(row.id) };
-      }
-      const [before] = await tx<Record<string, unknown>[]>`select * from ${tx(entity)} where id = ${id as string} for update`;
-      if (!before) return fail("not_found", "Записът не е намерен.", 404);
-      const [after] = await tx<Record<string, unknown>[]>`update ${tx(entity)} set ${tx(data)} where id = ${id as string} returning *`;
-      const diff = auditDiff(forAudit(before), forAudit(after));
-      if (Object.keys(diff).length) {
-        await writeAudit(tx, ctx, { action: `${TARGET[entity]}.update`, targetType: TARGET[entity], targetId: id as string, data: diff });
-      }
-      return { ok: true as const, id: id as string };
-    });
-  } catch (e) {
-    return mapError(e, entity);
+  if (titleField && !data.slug) {
+    if (isNew) data.slug = slugify(String(data[titleField]));
+    else delete data.slug;
   }
+  return { ok: true, data };
 }
 
-/** Deletes a row. Returns the removed row so the caller can clean up stored files. */
-export async function deleteEntity(sql: Sql, ctx: Ctx, entity: Entity, id: unknown): Promise<{ ok: true; row: Record<string, unknown> } | Fail> {
-  if (!isUuid(id)) return fail("not_found", "Записът не е намерен.", 404);
-  try {
-    return await withTx(sql, async (tx) => {
-      if (entity === "events") {
-        const [{ n }] = await tx<{ n: number }[]>`
-          select count(*)::int as n from app.bookings b join app.class_sessions s on s.id = b.session_id
-          where s.event_id = ${id} and b.status in ('confirmed', 'waitlisted') and s.starts_at > now()`;
-        if (n > 0) return fail("in_use", `Събитието има ${n} активни записвания. Първо отменете датата му от графика.`, 409);
-      }
-      const [row] = await tx<Record<string, unknown>[]>`delete from ${tx(entity)} where id = ${id} returning *`;
-      if (!row) return fail("not_found", "Записът не е намерен.", 404);
-      await writeAudit(tx, ctx, { action: `${TARGET[entity]}.delete`, targetType: TARGET[entity], targetId: id, data: forAudit(row) });
-      return { ok: true as const, row };
-    });
-  } catch (e) {
-    return mapError(e, entity);
-  }
-}
-
-/** Points a row at a newly uploaded image, returning the old path for clean-up. */
-export async function setImage(
-  sql: Sql,
-  ctx: Ctx,
-  entity: "instructors" | "class_types" | "events",
-  id: string,
-  path: string | null,
-): Promise<{ ok: true; old: string | null } | Fail> {
-  const col = entity === "instructors" ? "photo_path" : "image_path";
-  return withTx(sql, async (tx) => {
-    const [row] = await tx<{ old: string | null }[]>`select ${tx(col)} as old from ${tx(entity)} where id = ${id} for update`;
-    if (!row) return fail("not_found", "Записът не е намерен.", 404);
-    await tx`update ${tx(entity)} set ${tx(col)} = ${path} where id = ${id}`;
-    await writeAudit(tx, ctx, { action: `${TARGET[entity]}.image`, targetType: TARGET[entity], targetId: id, data: { [col]: { from: row.old, to: path } } });
-    return { ok: true as const, old: row.old };
-  });
-}
-
-export async function getEntity(sql: Sql, entity: Entity, id: string): Promise<Record<string, unknown> | null> {
-  if (!isUuid(id)) return null;
-  const [row] = await sql<Record<string, unknown>[]>`select * from ${sql(entity)} where id = ${id}`;
-  return row ?? null;
-}
+export const ENTITIES = Object.keys(SCHEMAS) as Entity[];

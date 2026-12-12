@@ -1,21 +1,19 @@
 "use client";
 import { useActionState, useEffect, useRef } from "react";
-import { contactAction } from "@/app/actions/contact";
-import type { FormState } from "@/app/actions/types";
+import Link from "next/link";
+import { contactAction } from "@/lib/actions/contact";
+import type { FormState } from "@/lib/types";
 import { Field, Honeypot, TextArea, TextInput } from "@/components/ui/Field";
 import { SubmitButton } from "@/components/ui/SubmitButton";
-import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 
-export function ContactForm({ siteKey, fake, topics, initialTopic }: { siteKey: string; fake: boolean; topics: Record<string, string>; initialTopic: string }) {
+export function ContactForm({ topics, initialTopic }: { topics: Record<string, string>; initialTopic: string }) {
   const [state, action] = useActionState<FormState | null, FormData>(contactAction, null);
-  const captcha = useRef<TurnstileHandle>(null);
   const status = useRef<HTMLDivElement>(null);
   const v = state?.values ?? {};
   const err = (f: string) => (state && !state.ok && state.field === f ? state.message : null);
 
   useEffect(() => {
     if (!state) return;
-    if (!state.ok) captcha.current?.reset();
     status.current?.focus();
   }, [state]);
 
@@ -55,10 +53,9 @@ export function ContactForm({ siteKey, fake, topics, initialTopic }: { siteKey: 
       </Field>
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" name="consent" required className="mt-0.5 size-5 accent-plum-800" aria-invalid={err("consent") ? true : undefined} />
-        <span>Съгласен/на съм данните ми да се използват, за да ми отговорите. <a href="/poveritelnost" className="font-semibold text-plum-800 underline">Политика за поверителност</a></span>
+        <span>Съгласен/на съм данните ми да се използват, за да ми отговорите. <Link href="/poveritelnost/" className="font-semibold text-plum-800 underline">Политика за поверителност</Link></span>
       </label>
       {err("consent") && <p className="field-error -mt-3" role="alert">{err("consent")}</p>}
-      <Turnstile ref={captcha} siteKey={siteKey} action="contact" fake={fake} />
       <div><SubmitButton label="Изпрати съобщението" pendingLabel="Изпращане…" /></div>
     </form>
   );

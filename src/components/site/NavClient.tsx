@@ -7,12 +7,15 @@ import { Icon } from "@/components/ui/Icon";
 
 type Item = { href: string; label: string };
 
+const norm = (p: string) => p.replace(/\/$/, "") || "/";
+
 export function NavLinks({ items }: { items: Item[] }) {
-  const path = usePathname();
+  const path = norm(usePathname());
   return (
     <ul className="flex items-center gap-1">
       {items.map((i) => {
-        const active = path === i.href || path.startsWith(`${i.href}/`);
+        const href = norm(i.href);
+        const active = path === href || path.startsWith(`${href}/`);
         return (
           <li key={i.href}>
             <Link

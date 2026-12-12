@@ -13,7 +13,6 @@ declare global {
 
 export interface TurnstileHandle { reset: () => void }
 
-const FAKE_TOKEN = "fake-turnstile-pass";
 let scriptPromise: Promise<void> | null = null;
 
 function loadScript(): Promise<void> {
@@ -34,25 +33,24 @@ function loadScript(): Promise<void> {
 
 /**
  * Cloudflare Turnstile, rendered explicitly. Puts the token in a hidden
- * "captchaToken" field. Tokens are single-use, so the form calls reset() after a
- * failed submit. In local/e2e "fake" mode no Cloudflare request is made.
+ * "captchaToken" field, which Supabase Auth verifies with Cloudflare. Tokens are
+ * single-use, so the form calls reset() after a failed submit.
  */
-export function Turnstile({ siteKey, action, fake, ref }: { siteKey: string; action: string; fake?: boolean; ref?: Ref<TurnstileHandle> }) {
+export function Turnstile({ siteKey, action, ref }: { siteKey: string; action: string; ref?: Ref<TurnstileHandle> }) {
   const box = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
-  const [token, setToken] = useState(fake ? FAKE_TOKEN : "");
+  const [token, setToken] = useState("");
   const [failed, setFailed] = useState(false);
 
   useImperativeHandle(ref, () => ({
     reset: () => {
-      if (fake) return;
       setToken("");
       if (widgetId.current) window.turnstile?.reset(widgetId.current);
     },
-  }), [fake]);
+  }), []);
 
   useEffect(() => {
-    if (fake || !box.current) return;
+    if (!box.current) return;
     let cancelled = false;
     loadScript()
       .then(() => {
@@ -73,16 +71,12 @@ export function Turnstile({ siteKey, action, fake, ref }: { siteKey: string; act
       if (widgetId.current) window.turnstile?.remove(widgetId.current);
       widgetId.current = null;
     };
-  }, [siteKey, action, fake]);
+  }, [siteKey, action]);
 
   return (
     <div className="min-h-[65px]">
       <input type="hidden" name="captchaToken" value={token} />
-      {fake ? (
-        <p className="text-xs text-muted" data-testid="captcha-fake">Проверка срещу ботове (тестов режим)</p>
-      ) : (
-        <div ref={box} className="max-w-full overflow-hidden" />
-      )}
+      <div ref={box} className="max-w-full overflow-hidden" />
       {failed && <p className="field-error" role="alert">Проверката срещу ботове не се зареди. Проверете връзката и презаредете страницата.</p>}
     </div>
   );

@@ -4,9 +4,9 @@ const port = Number(process.env.E2E_PORT ?? 3100);
 const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${port}`;
 
 /**
- * End-to-end tests. In CI the app is built and started against a dedicated
- * database (see .github/workflows/ci.yml). Locally, point E2E_BASE_URL at a
- * running dev server, or let Playwright start `next start` after `npm run build`.
+ * End-to-end tests against the static build (out/) and a local Supabase
+ * (`npx supabase start`). Build first with the local Supabase URL and key:
+ * see README → "Тестове".
  */
 export default defineConfig({
   testDir: "tests/e2e",
@@ -24,5 +24,5 @@ export default defineConfig({
   ],
   webServer: process.env.E2E_BASE_URL
     ? undefined
-    : { command: `npx next start -p ${port}`, url: `${baseURL}/api/health`, reuseExistingServer: !process.env.CI, timeout: 120_000 },
+    : { command: `node scripts/serve.mjs ${port}`, url: baseURL, reuseExistingServer: !process.env.CI, timeout: 30_000 },
 });

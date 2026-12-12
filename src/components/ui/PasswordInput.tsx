@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { passwordProblems, PASSWORD_MESSAGES, PASSWORD_RULES } from "@/lib/auth/password";
+import { passwordProblems, PASSWORD_MESSAGES, PASSWORD_RULES } from "@/lib/password";
 import { Icon } from "./Icon";
 
 /**
@@ -44,7 +44,7 @@ export function PasswordInput({
           type={show ? "text" : "password"}
           autoComplete={autoComplete}
           required
-          maxLength={128}
+          maxLength={72}
           className="field-input pr-14"
           aria-invalid={error ? true : undefined}
           aria-describedby={ids}

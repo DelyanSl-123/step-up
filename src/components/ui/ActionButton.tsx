@@ -3,11 +3,9 @@ import { useActionState, useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
 import { toast } from "./Toaster";
 
-export interface ActionState {
-  ok: boolean;
-  message: string;
-  at?: number;
-}
+import type { FormState } from "@/lib/types";
+
+export type ActionState = FormState;
 type Action = (prev: ActionState | null, form: FormData) => Promise<ActionState>;
 
 function Submit({ label, pendingLabel, className, disabled }: { label: string; pendingLabel?: string; className: string; disabled?: boolean }) {
@@ -19,7 +17,7 @@ function Submit({ label, pendingLabel, className, disabled }: { label: string; p
   );
 }
 
-/** A one-button form for a server action, with an accessible result message. */
+/** A one-button form for an action, with an accessible result message. */
 export function ActionButton({
   action,
   fields,

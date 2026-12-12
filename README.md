@@ -1,73 +1,91 @@
 # Step Up with Plamy
 
-Website for the dance & fitness studio: public pages, class bookings with waiting
-lists, customer accounts and a full admin panel. Copy is in Bulgarian, prices in EUR.
+Сайт за студио за танци и фитнес: публични страници (начало, график, събития, цени, галерия, контакти), профил на клиента (резервации, карти, лични данни, сигурност с 2FA) и админ панел (график, резервации, карти, клиенти, класове, събития, инструктори, зали, галерия, съобщения, отчети, журнал).
 
-**Stack:** Next.js 16 (App Router, `proxy.ts`), React 19, TypeScript, Tailwind CSS v4,
-Postgres (Supabase or any Postgres 15+), Supabase Storage for photos. No vendor lock-in:
-`output: "standalone"` runs on any Node 20+ host or in Docker.
+Устроен е като проекта на Мария Пеева:
 
-## What is where
+- **Сайтът е статичен** (Next.js `output: "export"`) и се публикува на **GitHub Pages** от GitHub Actions: `https://delyansl-123.github.io/step-up/`.
+- **Supabase** дава базата (Postgres), профилите и входа (Supabase Auth с потвърждение по имейл и двуфакторно влизане TOTP) и файловете (Storage, кофа `media`).
+- Браузърът говори със Supabase само с **публичния (publishable) ключ**. Всички таблици са в схема `app`, недостъпна отвън; браузърът вика само функции в `public` (`supabase/migrations`), които сами проверяват кой е потребителят, ролята му и дали е въвел код от приложението (aal2 за админ).
 
-| Area | URL | Notes |
-|---|---|---|
-| Public | `/`, `/grafik`, `/sabitiya`, `/tseni`, `/galeriya`, `/kontakti` | Schedule updates live, booking in one click |
-| Account | `/registratsiya`, `/vhod`, `/profil/*` | Bookings, visit cards, personal data, security (2FA, devices) |
-| Admin | `/admin/*` | Needs role `admin` **and** 2FA switched on |
-| Jobs | `POST /api/cron/frequent`, `POST /api/cron/daily` | `Authorization: Bearer $CRON_SECRET` |
-| Health | `GET /api/health` | 200 when the app and the database answer |
+## Какво къде е
 
-Bookings: no online payment. Customers request a visit card online and pay at the
-studio; the admin activates it. Capacity, overlaps (room, instructor, customer) and the
-waiting list order are enforced **by the database**, so two people can never take the
-last place at the same time.
+| Папка | Какво има |
+| --- | --- |
+| `src/app` | Страниците (тънки обвивки за статичния билд) |
+| `src/components` | Изгледите: `pages/` публичните, `account/` профила, `admin/views/` админ панела |
+| `src/lib` | Връзка със Supabase (`supabase.ts`), вход и 30-минутно изтичане на сесията (`auth.tsx`), действия на формите (`actions/`) |
+| `supabase/migrations` | Цялата база: таблици, правила, функции, журнал, имейли, cron задачи, Storage |
+| `supabase/tests` | Тестове на базата (pgTAP) |
+| `tests/unit`, `tests/e2e` | Unit тестове (Vitest) и браузърни тестове (Playwright) |
+| `.github/workflows` | CI, публикуване на GitHub Pages, миграции към Supabase, keepalive |
 
-## Run locally
+## Настройка (еднократно)
+
+### 1. GitHub
+
+1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
+   GitHub Pages за частно (private) хранилище иска платен план (GitHub Pro); за безплатния план хранилището трябва да е публично.
+2. **Settings → Secrets and variables → Actions → Variables** (публични стойности):
+   - `SUPABASE_URL` – Supabase → Project Settings → API → Project URL
+   - `SUPABASE_PUBLISHABLE_KEY` – Supabase → Project Settings → API Keys → Publishable key (`sb_publishable_…`). **Никога** secret/service_role ключа.
+   - `SUPABASE_PROJECT_REF` – `ldvgdlbynowgfwobcmyv`
+   - `TURNSTILE_SITE_KEY` – по желание (виж по-долу)
+3. **Settings → Secrets and variables → Actions → Secrets** (само за автоматичните миграции):
+   - `SUPABASE_ACCESS_TOKEN` – supabase.com → Account → Access Tokens
+   - `SUPABASE_DB_PASSWORD` – паролата на базата на проекта
+
+След всяко сливане в `main` сайтът се публикува сам (workflow „Публикуване на сайта“), а нови файлове в `supabase/migrations` се прилагат към Supabase (workflow „Промени в базата“).
+
+### 2. Supabase (Dashboard)
+
+- **Authentication → URL Configuration:** Site URL `https://delyansl-123.github.io/step-up/`; Redirect URLs: `https://delyansl-123.github.io/step-up/**`.
+- **Authentication → Sign In / Providers → Email:** „Confirm email“ включено; минимална дължина на паролата 12; „Secure password change“ включено.
+- **Authentication → Multi-Factor:** TOTP включено (enroll + verify).
+- **Authentication → Emails → SMTP:** собствен SMTP (напр. Resend: `smtp.resend.com`, порт 465, потребител `resend`, парола = Resend API ключ). Без него Supabase праща писма само до членовете на екипа и с нисък лимит.
+- **Authentication → Attack Protection:** по желание Cloudflare Turnstile (secret ключът се слага тук, а site ключът – във Variable `TURNSTILE_SITE_KEY`).
+- **Имейли от студиото** (потвърждения на резервации, напомняния, контактна форма) се пращат от базата през Resend. В SQL Editor:
+  ```sql
+  select vault.create_secret('re_…', 'resend_api_key');            -- Resend API ключ
+  update app.settings set value = 'https://delyansl-123.github.io/step-up' where key = 'site_url';
+  insert into app.settings (key, value) values ('studio_email', 'имейл@на-студиото')
+    on conflict (key) do update set value = excluded.value;
+  insert into app.settings (key, value) values ('email_from', 'Step Up with Plamy <no-reply@вашия-домейн>')
+    on conflict (key) do update set value = excluded.value;
+  ```
+- **Първи администратор:** регистрирайте се през сайта, потвърдете имейла и в SQL Editor:
+  ```sql
+  select app.set_role('вашия@имейл', 'admin');
+  ```
+  При следващото отваряне на `/admin/` сайтът ще поиска да включите двуфакторно влизане.
+
+## Локално
 
 ```bash
 npm ci
-cp .env.example .env.local        # fill DATABASE_URL, TOTP_ENCRYPTION_KEY, CRON_SECRET; add TURNSTILE_FAKE=1
-npm run db:migrate
-npm run db:seed                   # demo classes, rooms, plans (placeholders)
-npm run create-admin -- --email you@example.com --name "Your Name"
-npm run dev                       # http://localhost:3000
+npx supabase start          # локален Supabase в Docker (база, Auth, Storage, Mailpit за имейли)
+cp .env.example .env.local  # и попълнете URL и Publishable key от `npx supabase status`
+npm run dev                 # http://localhost:3000
 ```
 
-The admin signs in, opens **Профил → Сигурност**, switches on 2FA, then `/admin` opens.
+Пощата от локалния Supabase се вижда в Mailpit: http://127.0.0.1:54324.
 
-## Tests
+## Тестове
 
 ```bash
 npm run lint && npm run typecheck
-npm run test:unit                                   # pure functions: policy, CSP, bot list, validation
-TEST_DATABASE_URL=postgres://…/stepup_test npm run test:db   # auth, bookings, audit log against real Postgres
-npm run build && npm run test:e2e                   # Playwright, desktop 1440 px + mobile 390 px, axe
+npm run test:unit                      # Vitest
+npx supabase test db                   # pgTAP: права, резервации, карти, админ, журнал, 2FA кодове
+npm run build && E2E_PORT=3000 npm run test:e2e   # Playwright срещу out/ и локалния Supabase
 ```
 
-`test:db` drops and recreates the `app` schema, so its URL must contain `test`.
-CI (`.github/workflows/ci.yml`) runs all of it on every pull request.
+CI (`.github/workflows/ci.yml`) прави всичко това при всеки pull request.
 
-## Deploy (any host)
+## Сигурност накратко
 
-1. Create a Postgres database (Supabase: Project Settings → Database → connection string).
-2. Set the environment variables from `.env.example`. In production the app **refuses
-   to start** if Turnstile keys, `TOTP_ENCRYPTION_KEY` or `CRON_SECRET` are missing.
-3. `npm ci && npm run db:migrate && npm run build`, then `node .next/standalone/server.js`
-   (copy `.next/static` and `public` next to it) or `npm start`.
-4. Schedule two calls (host cron, GitHub Actions, cron-job.org…):
-   - every 5 minutes: `curl -X POST -H "Authorization: Bearer $CRON_SECRET" $SITE_URL/api/cron/frequent` (emails, reminders)
-   - daily: `…/api/cron/daily` (expire cards, clean sessions, purge audit log after `AUDIT_RETENTION_DAYS`)
-5. Photos: create a **public** bucket `media` in Supabase Storage and set `SUPABASE_URL`
-   + `SUPABASE_SERVICE_ROLE_KEY` (server only). Without them, uploads go to `public/uploads`.
-
-**Back up `TOTP_ENCRYPTION_KEY`.** Losing it switches off everyone's 2FA.
-
-## Security in short
-
-- Own sign-in on Postgres: scrypt hashes, NIST password rules + breached-password check,
-  Turnstile on public forms (adaptive on login), rate limits, TOTP 2FA with recovery codes.
-- Server-side sessions: 30 min idle, 8 h maximum, warning 2 min before, sign-out in all tabs.
-- Append-only audit log with a hash chain; admins can filter, export CSV and verify it.
-- CSP with a per-request nonce, HSTS on https, AI crawlers/assistants get 403 (configurable).
-- All tables live in the private `app` schema with RLS on and no policies, so the
-  Supabase REST API can't reach them.
+- Таблиците са в схема `app` с RLS и без политики; браузърът стига само до функциите в `public`, всяка с изрични права (`20261212140600_grants.sql`).
+- Админ функциите искат роля `admin` **и** сесия с въведен код от приложението (aal2).
+- Пароли: поне 12 знака, проверка в Have I Been Pwned (k-anonymity), bcrypt в Supabase Auth.
+- Сесия: изход след 30 минути без действие и най-късно след 8 часа (в браузъра и в базата чрез cron).
+- Журнал: всяка стъпка при вход и всяка промяна; само добавяне, с верига от хешове, проверка и CSV експорт от админ панела.
+- AI ботове: `robots.txt` и `noai` мета таг. Статичен хост не може да ги спира по User-Agent; данните зад вход са защитени от Supabase.

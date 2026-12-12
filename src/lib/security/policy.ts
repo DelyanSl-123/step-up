@@ -1,8 +1,8 @@
 /** Password policy (NIST SP 800-63B style). Browser-safe: no Node imports. */
 
 export const PASSWORD_MIN = 12;
-/** Long passphrases are fine; the cap only stops hashing-cost abuse. */
-export const PASSWORD_MAX = 128;
+/** Long passphrases are fine up to the limit of Supabase Auth. */
+export const PASSWORD_MAX = 72; // bcrypt (Supabase Auth) uses at most 72 bytes
 
 /** A tiny built-in blocklist; HIBP covers the rest. Extend per site (brand name, city...). */
 const COMMON = new Set([

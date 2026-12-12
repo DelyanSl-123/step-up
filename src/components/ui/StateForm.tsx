@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, type ReactNode } from "react";
-import type { FormState } from "@/app/actions/types";
+import type { FormState } from "@/lib/types";
 import { SubmitButton } from "./SubmitButton";
 
 /** A form for a server action that shows the result above the fields and resets on success. */
