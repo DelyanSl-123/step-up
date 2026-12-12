@@ -5,7 +5,9 @@ import { GetForm, Load, useParamsObject } from "@/components/admin/data";
 import { AdminHead, AInput, ASelect, Empty, Pager, StatusChip } from "@/components/admin/ui";
 import { ActionButton } from "@/components/ui/ActionButton";
 import { StateForm } from "@/components/ui/StateForm";
-import { activateMembershipAction, adminCancelBookingAction, cancelMembershipAction, endCustomerSessionsAction, sellMembershipAction } from "@/lib/actions/admin";
+import { activateMembershipAction, adminCancelBookingAction, cancelMembershipAction, endCustomerSessionsAction, sellMembershipAction, setRoleAction } from "@/lib/actions/admin";
+import { useAuth } from "@/lib/auth";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import { fmtDateTime, fmtEur, fmtShortDate, fmtTime, sofiaDay } from "@/lib/format";
 import { useRpc } from "@/lib/live";
 import { useNow } from "@/lib/now";
@@ -226,6 +228,7 @@ export function CustomerView() {
   // Opening a customer is recorded in the audit log, so it is loaded once (no auto refresh).
   const r = useRpc<CustomerDetail | null>(id ? "admin_customer" : null, { p_id: id }, `customer|${id}`);
   const plans = useAdminList("plans");
+  const me = useAuth().session?.user.id;
   if (!id) return <Empty>Клиентът не е намерен.</Empty>;
   return (
     <Load state={r}>
@@ -235,7 +238,7 @@ export function CustomerView() {
         return (
           <>
             <p className="mb-3"><Link href="/admin/klienti/" className="text-sm font-semibold text-plum-800 underline-offset-4 hover:underline">← Към клиентите</Link></p>
-            <AdminHead title={user.full_name} intro={<>{user.email}{user.phone && ` · ${user.phone}`} · регистриран {fmtShortDate(user.created_at)} · 2FA {user.totp ? "включено" : "изключено"}{!user.email_confirmed && " · имейлът не е потвърден"}</>} />
+            <AdminHead title={user.full_name} intro={<>{user.email}{user.phone && ` · ${user.phone}`} · регистриран {fmtShortDate(user.created_at)} · {user.role === "admin" ? "администратор" : "клиент"} · 2FA {user.totp ? "включено" : "изключено"}{!user.email_confirmed && " · имейлът не е потвърден"}</>} />
             <div className="grid gap-8 xl:grid-cols-[1fr_360px]">
               <section aria-labelledby="bk" className="card">
                 <h2 id="bk" className="mb-4 text-xl font-bold">Резервации</h2>
@@ -268,6 +271,31 @@ export function CustomerView() {
                       <input type="hidden" name="email" value={user.email} />
                       <ASelect id="sell-plan" name="planId" label="Карта" options={planOptions((plans.data ?? []) as unknown as PlanRow[])} />
                       <AInput id="sell-start" name="startsOn" label="Начало" type="date" defaultValue={sofiaDay(new Date())} />
+                    </StateForm>
+                  )}
+                </section>
+                <section aria-labelledby="rl" className="card">
+                  <h2 id="rl" className="mb-2 text-lg font-bold">Права</h2>
+                  <p className="mb-4 text-sm">{user.role === "admin" ? "Администратор – има достъп до админ панела (с код за вход)." : "Клиент – няма достъп до админ панела."}</p>
+                  {user.id === me ? (
+                    <p className="text-sm text-muted">Това е вашият профил. Собствените си права не можете да променяте.</p>
+                  ) : user.role !== "admin" && !user.email_confirmed ? (
+                    <p className="text-sm text-muted">Може да стане администратор, след като потвърди имейла си.</p>
+                  ) : (
+                    <StateForm
+                      key={user.role}
+                      action={setRoleAction}
+                      submitLabel={user.role === "admin" ? "Премахни админ правата" : "Направи администратор"}
+                      submitClass={user.role === "admin" ? "btn-outline btn-sm" : "btn-primary btn-sm"}
+                      confirmText={user.role === "admin"
+                        ? `${user.full_name} вече няма да има достъп до админ панела. Продължаване?`
+                        : `${user.full_name} ще вижда всички клиенти, резервации и журнала и ще може да променя всичко. Продължаване?`}
+                      className="grid gap-3"
+                    >
+                      <input type="hidden" name="userId" value={user.id} />
+                      <input type="hidden" name="role" value={user.role === "admin" ? "customer" : "admin"} />
+                      <PasswordInput name="password" label="Вашата парола (за потвърждение)" autoComplete="current-password" />
+                      {user.role !== "admin" && <p className="text-sm text-muted">При първия вход в админ панела ще трябва да си включи 2FA.</p>}
                     </StateForm>
                   )}
                 </section>

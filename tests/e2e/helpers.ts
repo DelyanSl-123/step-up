@@ -84,6 +84,17 @@ export async function promoteToAdmin(email: string) {
   }
 }
 
+/** Test setup only: reads an account's id and role from the local database. */
+export async function userRow(email: string): Promise<{ id: string; role: string }> {
+  const sql = postgres(DB_URL, { max: 1, onnotice: () => undefined });
+  try {
+    const rows = await sql<{ id: string; role: string }[]>`select id, role from app.users where email = ${email}`;
+    return rows[0];
+  } finally {
+    await sql.end();
+  }
+}
+
 function base32Decode(s: string): Buffer {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   let bits = "";

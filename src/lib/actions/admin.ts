@@ -182,6 +182,18 @@ export const endCustomerSessionsAction: Action = async (_prev, form) =>
     return done(n ? `Отписани устройства: ${n}.` : "Няма активни устройства.");
   });
 
+export const setRoleAction: Action = async (_prev, form) => {
+  const role = str(form, "role");
+  if (role !== "admin" && role !== "customer") return fail("Невалидна роля.");
+  const password = str(form, "password");
+  if (!password) return fail("Въведете паролата си.", "password");
+  return attempt(async () => {
+    const okPw = await rpc<boolean>("admin_set_role", { p_user: str(form, "userId"), p_role: role, p_password: password });
+    if (!okPw) return fail("Грешна парола.", "password");
+    return done(role === "admin" ? "Профилът вече е администратор." : "Админ правата са премахнати.");
+  }, "password");
+};
+
 export const messageHandledAction: Action = async (_prev, form) =>
   attempt(async () => {
     const handled = str(form, "handled") === "1";

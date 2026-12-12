@@ -69,6 +69,7 @@ const LABELS: Record<string, string> = {
   "admin.customer.viewed": "Админ отвори профил на клиент",
   "admin.sessions.ended": "Админ отписа клиент от устройствата",
   "admin.role.granted": "Дадени админ права",
+  "admin.role.revoked": "Премахнати админ права",
   "admin.created": "Създаден администратор",
   "security.permission_denied": "Отказан достъп",
   "system.maintenance.daily": "Дневна поддръжка",
