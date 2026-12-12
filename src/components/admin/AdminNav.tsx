@@ -19,7 +19,7 @@ export const ADMIN_NAV = [
 ] as const;
 
 export function AdminNav({ badges }: { badges: Record<string, number> }) {
-  const path = usePathname();
+  const path = usePathname().replace(/\/$/, "") || "/";
   return (
     <nav aria-label="Админ меню" className="-mx-5 overflow-x-auto px-5 lg:mx-0 lg:overflow-visible lg:px-0">
       <ul className="flex gap-1.5 lg:flex-col">

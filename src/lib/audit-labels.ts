@@ -1,5 +1,18 @@
 /** Human-readable Bulgarian names for audit actions (falls back to the code). */
 const LABELS: Record<string, string> = {
+  "auth.login": "Вход",
+  "auth.login.2fa_ok": "Вход с код 2FA",
+  "auth.reauth": "Потвърждаване на паролата",
+  "auth.register": "Регистрация",
+  "auth.email.confirmed": "Потвърден имейл",
+  "auth.email.changed": "Сменен имейл",
+  "auth.device.ended": "Отписано устройство",
+  "auth.recovery_codes.created": "Нови кодове за възстановяване",
+  "profile.update": "Променени лични данни",
+  "account.delete": "Изтрит профил",
+  "admin.role.changed": "Променена роля",
+  "contact.sent": "Съобщение от контактната форма",
+  "contact.blocked": "Блокирано съобщение (бот или лимит)",
   "auth.login.attempt": "Опит за вход",
   "auth.login.password_ok": "Вярна парола",
   "auth.login.wrong_password": "Грешна парола",

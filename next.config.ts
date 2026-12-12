@@ -1,21 +1,19 @@
 import type { NextConfig } from "next";
+import { assertPublicKey } from "./src/lib/config";
 
-const supabaseHost = process.env.SUPABASE_URL ? new URL(process.env.SUPABASE_URL).hostname : undefined;
+// GitHub Pages serves a project site under /<repo>, e.g. https://delyansl-123.github.io/step-up
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+assertPublicKey(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "");
 
 const nextConfig: NextConfig = {
-  // A self-contained server build that runs on any Node host or in Docker.
-  output: "standalone",
+  // A static site: plain HTML/JS/CSS files that any static host (GitHub Pages) can serve.
+  // Data, logins and files come from Supabase in the browser.
+  output: "export",
+  basePath: basePath || undefined,
+  trailingSlash: true,
   poweredByHeader: false,
-  agentRules: false,
   reactStrictMode: true,
-  images: {
-    formats: ["image/avif", "image/webp"],
-    remotePatterns: supabaseHost ? [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/**" }] : [],
-  },
-  experimental: {
-    agentUpgrade: false,
-    serverActions: { bodySizeLimit: "6mb" },
-  },
+  images: { unoptimized: true },
 };
 
 export default nextConfig;

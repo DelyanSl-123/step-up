@@ -1,7 +1,9 @@
-import { deleteEntityAction, saveEntityAction } from "@/app/actions/admin";
+"use client";
+import { deleteEntityAction, saveEntityAction } from "@/lib/actions/admin";
 import { ActionButton } from "@/components/ui/ActionButton";
 import { StateForm } from "@/components/ui/StateForm";
 import type { Entity } from "@/lib/admin/entities";
+import { mediaUrl } from "@/lib/config";
 import { ACheck, AInput, ASelect, ATextarea, centsToEur } from "./ui";
 
 export type FieldDef =
@@ -37,8 +39,22 @@ export function EntityForm({ entity, row, fields, submitLabel }: { entity: Entit
             return <ASelect key={f.name} id={id} name={f.name} label={f.label} hint={f.hint} options={f.options} defaultValue={valueOf(f, row) || f.options[0]?.[0]} />;
           case "checkbox":
             return <ACheck key={f.name} id={id} name={f.name} label={f.label} defaultChecked={row ? row[f.name] === true : true} />;
-          case "image":
-            return <AInput key={f.name} id={id} name="image" label={f.label} hint={f.hint ?? "JPG, PNG, WebP или AVIF, до 5 MB."} type="file" accept="image/jpeg,image/png,image/webp,image/avif" />;
+          case "image": {
+            const current = row ? (row.photo_path ?? row.image_path) : null;
+            const url = typeof current === "string" ? mediaUrl(current) : null;
+            return (
+              <div key={f.name} className="flex items-end gap-3">
+                {url && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={url} alt="" width={64} height={64} className="size-16 shrink-0 rounded-[var(--radius-sm)] object-cover" />
+                )}
+                {typeof current === "string" && <input type="hidden" name="_old_image" value={current} />}
+                <div className="flex-1">
+                  <AInput id={id} name="image" label={url ? `${f.label} (нова)` : f.label} hint={f.hint ?? "JPG, PNG, WebP или AVIF, до 5 MB."} type="file" accept="image/jpeg,image/png,image/webp,image/avif" />
+                </div>
+              </div>
+            );
+          }
           default:
             return (
               <AInput

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parseEntity, slugify } from "@/lib/admin/entities";
-import { _csvCell as csvCell } from "@/lib/admin/queries";
+import { sniffMedia } from "@/lib/admin/media";
+import { csvCell } from "@/lib/csv";
 import { addDays, fmtEur, isIsoDay, sofiaDay, weekStart } from "@/lib/format";
-import { sniffMedia } from "@/lib/storage";
 
 describe("dates in Europe/Sofia", () => {
   it("weekStart is Monday", () => {
@@ -41,36 +41,42 @@ describe("admin validation", () => {
   });
   it("rooms: capacity boundaries 1..500", () => {
     const base = { name: "Зала", capacity: "1" };
-    expect(parseEntity("rooms", base).ok).toBe(true);
-    expect(parseEntity("rooms", { ...base, capacity: "500" }).ok).toBe(true);
-    expect(parseEntity("rooms", { ...base, capacity: "0" }).ok).toBe(false);
-    expect(parseEntity("rooms", { ...base, capacity: "501" }).ok).toBe(false);
-    expect(parseEntity("rooms", { ...base, capacity: "abc" }).ok).toBe(false);
-    expect(parseEntity("rooms", { ...base, capacity: "2.5" }).ok).toBe(false);
+    expect(parseEntity("rooms", base, true).ok).toBe(true);
+    expect(parseEntity("rooms", { ...base, capacity: "500" }, true).ok).toBe(true);
+    expect(parseEntity("rooms", { ...base, capacity: "0" }, true).ok).toBe(false);
+    expect(parseEntity("rooms", { ...base, capacity: "501" }, true).ok).toBe(false);
+    expect(parseEntity("rooms", { ...base, capacity: "abc" }, true).ok).toBe(false);
+    expect(parseEntity("rooms", { ...base, capacity: "2.5" }, true).ok).toBe(false);
   });
   it("euro input with comma becomes cents; negative refused", () => {
-    const r = parseEntity("plans", { name: "Карта", kind: "pack", visits: "8", validity_days: "30", price_cents: "65,50" });
+    const r = parseEntity("plans", { name: "Карта", kind: "pack", visits: "8", validity_days: "30", price_cents: "65,50" }, true);
     expect(r.ok && r.data.price_cents).toBe(6550);
-    expect(parseEntity("plans", { name: "Карта", kind: "pack", visits: "8", validity_days: "30", price_cents: "-1" }).ok).toBe(false);
+    expect(parseEntity("plans", { name: "Карта", kind: "pack", visits: "8", validity_days: "30", price_cents: "-1" }, true).ok).toBe(false);
   });
   it("plans: unlimited has no visits, single is exactly 1", () => {
-    expect(parseEntity("plans", { name: "Безлимит", kind: "unlimited", visits: "", validity_days: "30", price_cents: "89" }).ok).toBe(true);
-    expect(parseEntity("plans", { name: "Безлимит", kind: "unlimited", visits: "5", validity_days: "30", price_cents: "89" }).ok).toBe(false);
-    expect(parseEntity("plans", { name: "Едно", kind: "single", visits: "2", validity_days: "30", price_cents: "12" }).ok).toBe(false);
+    expect(parseEntity("plans", { name: "Безлимит", kind: "unlimited", visits: "", validity_days: "30", price_cents: "89" }, true).ok).toBe(true);
+    expect(parseEntity("plans", { name: "Безлимит", kind: "unlimited", visits: "5", validity_days: "30", price_cents: "89" }, true).ok).toBe(false);
+    expect(parseEntity("plans", { name: "Едно", kind: "single", visits: "2", validity_days: "30", price_cents: "12" }, true).ok).toBe(false);
   });
   it("names: too short, too long, whitespace only; enum values", () => {
-    expect(parseEntity("instructors", { name: "А" }).ok).toBe(false);
-    expect(parseEntity("instructors", { name: "   " }).ok).toBe(false);
-    expect(parseEntity("instructors", { name: "Я".repeat(81) }).ok).toBe(false);
-    expect(parseEntity("class_types", { name: "Йога", category: "hacking", level: "all", duration_min: "60", color: "green" }).ok).toBe(false);
+    expect(parseEntity("instructors", { name: "А" }, true).ok).toBe(false);
+    expect(parseEntity("instructors", { name: "   " }, true).ok).toBe(false);
+    expect(parseEntity("instructors", { name: "Я".repeat(81) }, true).ok).toBe(false);
+    expect(parseEntity("class_types", { name: "Йога", category: "hacking", level: "all", duration_min: "60", color: "green" }, true).ok).toBe(false);
+  });
+  it("a new row gets a slug from its title; an edit keeps the stored one", () => {
+    const created = parseEntity("events", { title: "Латино парти", slug: "" }, true);
+    expect(created.ok && created.data.slug).toBe("latino-parti");
+    const edited = parseEntity("events", { title: "Латино парти", slug: "" }, false);
+    expect(edited.ok && "slug" in edited.data).toBe(false);
   });
   it("slug must be latin; empty means auto", () => {
-    expect(parseEntity("events", { title: "Парти", slug: "" }).ok).toBe(true);
-    expect(parseEntity("events", { title: "Парти", slug: "парти" }).ok).toBe(false);
-    expect(parseEntity("events", { title: "Парти", slug: "../etc" }).ok).toBe(false);
+    expect(parseEntity("events", { title: "Парти", slug: "" }, true).ok).toBe(true);
+    expect(parseEntity("events", { title: "Парти", slug: "парти" }, true).ok).toBe(false);
+    expect(parseEntity("events", { title: "Парти", slug: "../etc" }, true).ok).toBe(false);
   });
   it("first validation message is Bulgarian and names the field", () => {
-    const r = parseEntity("rooms", { name: "Зала", capacity: "0" });
+    const r = parseEntity("rooms", { name: "Зала", capacity: "0" }, true);
     expect(!r.ok && r.field).toBe("capacity");
     expect(!r.ok && r.message).toMatch(/Места/);
   });
