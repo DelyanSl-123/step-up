@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { enroll2fa, expectNoHorizontalScroll, promoteToAdmin, register, uniqueEmail, watchErrors } from "./helpers";
+import { enroll2fa, expectNoHorizontalScroll, PASSWORD, promoteToAdmin, register, uniqueEmail, userRow, watchErrors } from "./helpers";
 
 const PAGES = [
   ["/admin/", "Табло"],
@@ -46,6 +46,47 @@ test.describe("admin panel", () => {
     await page.goto("/admin/zhurnal/");
     await expect(page).toHaveURL(/\/profil\/\?denied=1/);
     await expect(page.getByText("Нямате достъп")).toBeVisible();
+  });
+
+  test("an admin can make a customer admin and take it back, with their password", async ({ page, browser }) => {
+    test.setTimeout(180_000);
+    const errors = watchErrors(page);
+    const other = await browser.newContext();
+    const otherEmail = uniqueEmail("future-admin");
+    await register(await other.newPage(), otherEmail, "Бъдещ Админ");
+    await other.close();
+    const adminEmail = await signInAdmin(page);
+    const target = await userRow(otherEmail);
+    const me = await userRow(adminEmail);
+
+    // Own profile: no button.
+    await page.goto(`/admin/klienti/klient/?id=${me.id}`);
+    await expect(page.getByText("Собствените си права не можете да променяте.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Премахни админ правата" })).toHaveCount(0);
+
+    await page.goto(`/admin/klienti/klient/?id=${target.id}`);
+    const rights = page.getByRole("region", { name: "Права" });
+    await expect(rights.getByText("Клиент – няма достъп до админ панела.")).toBeVisible();
+    page.on("dialog", (d) => d.accept());
+    await rights.getByLabel("Вашата парола (за потвърждение)").fill("грешна парола 123");
+    await rights.getByRole("button", { name: "Направи администратор" }).click();
+    await expect(rights.getByText("Грешна парола.")).toBeVisible();
+    expect((await userRow(otherEmail)).role).toBe("customer");
+
+    await rights.getByLabel("Вашата парола (за потвърждение)").fill(PASSWORD);
+    await rights.getByRole("button", { name: "Направи администратор" }).click();
+    await expect(rights.getByText("Администратор – има достъп до админ панела (с код за вход).")).toBeVisible();
+    expect((await userRow(otherEmail)).role).toBe("admin");
+
+    await rights.getByLabel("Вашата парола (за потвърждение)").fill(PASSWORD);
+    await rights.getByRole("button", { name: "Премахни админ правата" }).click();
+    await expect(rights.getByText("Клиент – няма достъп до админ панела.")).toBeVisible();
+    expect((await userRow(otherEmail)).role).toBe("customer");
+
+    await page.goto(`/admin/zhurnal/?target=${target.id}`);
+    await expect(page.getByText("Дадени админ права").first()).toBeVisible();
+    await expect(page.getByText("Премахнати админ права").first()).toBeVisible();
+    expect(errors).toEqual([]);
   });
 
   test("every section opens without errors, fits the screen and passes axe", async ({ page }) => {

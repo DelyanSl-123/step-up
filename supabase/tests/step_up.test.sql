@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(69);
+select plan(81);
 
 -- ----------------------------------------------------------------- helpers
 create function pg_temp.mk_user(p_email text, p_name text default 'Тест Клиент') returns uuid language plpgsql as $$
@@ -164,6 +164,30 @@ select ok(jsonb_array_length(public.my_security_events()) > 0, 'own security eve
 select ok(not exists (select 1 from jsonb_array_elements(public.my_security_events()) e where e ->> 'action' like 'admin.%'), 'only own auth/profile events');
 select pg_temp.as_anon();
 select throws_ok($$ select public.my_security_events() $$, '42501', null, 'guests cannot read security events');
+
+-- ----------------------------------------------------------------- admin rights from the panel
+reset role;
+update auth.users set email_confirmed_at = null where id = :'vera';
+select pg_temp.as_user(:'adm', 'aal1');
+select throws_ok(format('select public.admin_set_role(%L, %L, %L)', :'boris', 'admin', 'correct horse battery'), 'P0001', null, 'giving admin rights needs 2FA');
+select pg_temp.as_user(:'ana', 'aal2');
+select throws_ok(format('select public.admin_set_role(%L, %L, %L)', :'ana', 'admin', 'correct horse battery'), 'P0001', null, 'a customer cannot make anyone admin');
+select pg_temp.as_user(:'adm', 'aal2');
+select throws_ok(format('select public.admin_set_role(%L, %L, %L)', :'adm', 'customer', 'correct horse battery'), 'P0001', 'Не можете да променяте собствените си права. Помолете друг администратор.', 'an admin cannot change their own role');
+select is(public.admin_set_role(:'boris', 'admin', 'wrong'), false, 'giving admin rights needs the admin''s password');
+select throws_ok(format('select public.admin_set_role(%L, %L, %L)', :'vera', 'admin', 'correct horse battery'), 'P0001', 'Профилът трябва първо да потвърди имейла си.', 'only confirmed e-mails can become admin');
+select lives_ok(format('select public.admin_set_role(%L, %L, %L)', :'boris', 'admin', 'correct horse battery'), 'an admin can make a customer admin');
+reset role;
+select is((select role from app.users where id = :'boris'), 'admin', 'the new admin has the role');
+select ok(exists (select 1 from app.audit_log where action = 'admin.role.granted' and target_id = :'boris' and actor_id = :'adm'), 'granting admin rights is logged');
+select ok(exists (select 1 from app.audit_log where action = 'admin.role.changed' and result = 'failure' and target_id = :'boris'), 'a wrong password is logged');
+select pg_temp.as_user(:'boris', 'aal2');
+select lives_ok(format('select public.admin_set_role(%L, %L, %L)', :'adm', 'customer', 'correct horse battery'), 'one admin can remove another');
+reset role;
+select is((select role from app.users where id = :'adm'), 'customer', 'removed admin is a customer again');
+select pg_temp.as_anon();
+select throws_ok(format('select public.admin_set_role(%L, %L, %L)', :'ana', 'admin', 'x'), '42501', null, 'guests cannot change roles');
+reset role;
 
 select * from finish();
 rollback;
